@@ -3,14 +3,13 @@ import "dotenv/config";
 import { MongoClient, ObjectId } from "mongodb";
 
 const { MONGODB_URI, DB_NAME } = process.env;
+let client, db;
 
-let client;
 export async function getDb() {
   if (!client) {
     client = new MongoClient(MONGODB_URI, { maxPoolSize: 10 });
     await client.connect();
-    const db = client.db(DB_NAME);
-    // tạo index 1 lần
+    db = client.db(DB_NAME);
     await db
       .collection("targets")
       .createIndexes([
@@ -18,21 +17,20 @@ export async function getDb() {
         { key: { created_at: -1 } },
       ]);
   }
-  return client.db(DB_NAME);
+  return db;
 }
 
 export async function addTarget(chat_id, company, query) {
   const db = await getDb();
-  const doc = {
+  const { insertedId } = await db.collection("targets").insertOne({
     chat_id: String(chat_id),
     company,
     query,
     last_seen_hash: null,
     active: true,
     created_at: new Date(),
-  };
-  const { insertedId } = await db.collection("targets").insertOne(doc);
-  return insertedId.toString(); // ObjectId dạng string
+  });
+  return insertedId.toString();
 }
 
 export async function listTargets(chat_id) {
